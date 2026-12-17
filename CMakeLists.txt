@@ -1,6 +1,6 @@
 # 只分发 C++17 头和可重定位的导入目标。SDK 在消费端解析。
 cmake_minimum_required(VERSION 3.21)
-project(LoomPlatformContracts VERSION 1.0.0 LANGUAGES CXX)
+project(LoomPlatformContracts VERSION 1.1.0 LANGUAGES CXX)
 include(CMakePackageConfigHelpers)
 
 add_library(Contracts INTERFACE)

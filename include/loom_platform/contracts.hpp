@@ -13,6 +13,7 @@
 namespace loom::platform {
 namespace pr = plugin_runtime;
 inline const pr::ServiceKey permissionKey{"loom.platform.permission", 1};
+inline const pr::ServiceKey consentKey{"loom.platform.consent", 1};
 inline const pr::ServiceKey capabilityKey{"loom.platform.capability", 1};
 inline const pr::ServiceKey taskKey{"loom.platform.tasks", 1};
 inline const pr::ServiceKey traceKey{"loom.platform.observability", 1};
@@ -31,7 +32,17 @@ struct Proposal {
     Fields input;
 };
 
-/** @brief 运行时只暴露一次性核销接口，批准和撤销由宿主私有句柄管理。 */
+/** @brief 请求用户确认，业务方不能自行指定审批结果。 */
+struct Consent {
+    /** @brief 确认中的交互资源归提供方持有。 */
+    virtual ~Consent() = default;
+    /** @brief 通过 ServiceRef::invoke 提交本代请求。传入空编号，仅明确同意并成功完成后可读。 */
+    virtual pr::Task<void> request(pr::Context actor, Proposal proposal, std::shared_ptr<pr::OperationId> grant) = 0;
+    /** @brief 仅发起者本代可撤回尚未核销的批准。已执行的效果不回滚。 */
+    virtual bool withdraw(const pr::Context& actor, pr::OperationId grant) = 0;
+};
+
+/** @brief 供目录核销一次性批准。签发权由可信审批实现私有持有。 */
 struct Permission {
     /** @brief 由提供者随插件退役释放。 */
     virtual ~Permission() = default;

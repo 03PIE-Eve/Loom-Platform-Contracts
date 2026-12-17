@@ -20,7 +20,7 @@ cmake --install build --prefix "$PWD/out"
 业务插件在 CMake 前缀路径中加入上述安装目录和 PluginRuntime SDK 0.5.0，直接声明依赖。
 
 ```cmake
-find_package(LoomPlatformContracts 1.0.0 EXACT CONFIG REQUIRED)
+find_package(LoomPlatformContracts 1.1.0 EXACT CONFIG REQUIRED)
 target_link_libraries(my_plugin PRIVATE Loom::Contracts)
 ```
 
@@ -39,12 +39,20 @@ ctest --test-dir build/consumer --output-on-failure
 
 能力、权限和字段标识使用 1 至 64 个 ASCII 字母、数字、点、短横线或下划线。权限为 1 至 32 个不同标识，描述最多 2,048 字节。发布方提交描述时用 valid 校验，执行方用 matches 对照已验证的声明。Direct 和 Tracked 都经审批，只有 Tracked 要求任务记录、进度与取消。
 
-[contracts.hpp](include/loom_platform/contracts.hpp) 是五个同进程服务的唯一声明。消费者通过 Core 的类型化键绑定，跨代重新获取引用。接口或数据布局发生不兼容变更时提升相关接口主版本并重编所有参与方。契约包不承诺跨工具链 ABI。
+[contracts.hpp](include/loom_platform/contracts.hpp) 是五个同进程服务及用户确认入口的唯一声明。消费者通过 Core 的类型化键绑定，跨代重新获取引用。接口或数据布局发生不兼容变更时提升相关接口主版本并重编所有参与方。契约包不承诺跨工具链 ABI。
 
 | 服务 | 使用约定 |
 | --- | --- |
 | Capabilities | 先审阅后调用。调用必须通过 ServiceRef::invoke 保持租约，任务成功后才能读取回执结果。 |
-| Permission | 仅提供一次性核销。审批、撤销由可信装配方持有。 |
+| Permission | 仅提供一次性核销。批准权由可信审批方持有。 |
+| Consent | 经 ServiceRef::invoke 请求用户确认。只在成功后读出一次性编号，发起者本代可在使用前撤回。 |
 | Tasks | 只查询和取消本实例本代的任务。申请取消后以真实终态为准。 |
 | Traces | 只读阶段记录。订阅者持有事件作用域，事件不含业务载荷。 |
 | Storage | 命名空间由装配方绑定。修订 0 代表新建，整批条件写入全部成功或全部回滚。 |
+
+## P1-2 用户确认边界
+
+独立原生调用方无法取得装配方的私有审批句柄。把签发函数公开给业务插件会让调用方自行批准。
+保留原有核销接口，增加独立的用户确认请求。请求方提供自己的活动上下文与待审阅快照，
+只有可信审批实现能作出决定。撤回只能作用于本实例本代尚未核销的批准。
+确认界面、批准账本与授权策略留在实现仓。独立调用方无需获得装配端的私有句柄。

@@ -5,3 +5,46 @@
 原型把服务类型、工厂和存储路径放在同一个工程，能力参数只接受必填字符串。直接复制头文件会导致发现、审批与执行对字段含义的判断不一致。首版采用独立的 C++17 头文件包，集中定义服务键、数据和字段规则。实现、数据库、审批入口和工具适配留在服务仓，平台与业务消费者均只依赖公开 Core。删除原型中的同名声明，不保留旧签名。
 
 包版本按三段编号精确匹配。服务键中的主版本决定可绑定的接口。每一项业务能力单独声明主、次、修订版本，主版本从 1 开始。一次发布还会获得唯一的运行时修订编号，即使重新发布相同版本也需重新审阅。包版本、接口主版本和发布编号分别校验。
+
+## 消费方式
+
+需要 CMake 3.21 及以上。下列命令只构建协议测试、安装头文件和 CMake 配置，无需 Qt、SQLite、AI 或宿主工程。
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix "$PWD/out"
+```
+
+业务插件在 CMake 前缀路径中加入上述安装目录和 PluginRuntime SDK 0.5.0，直接声明依赖。
+
+```cmake
+find_package(LoomPlatformContracts 1.0.0 EXACT CONFIG REQUIRED)
+target_link_libraries(my_plugin PRIVATE Loom::Contracts)
+```
+
+[外部工程](tests/consumer)只链接安装包。Windows 在匹配的 MSVC x64 开发终端使用正式 SDK，运行时将 SDK 的 bin 目录加入 PATH。Linux 的便携测试可使用同一份 Loom 源码构建公开 Core。
+
+```sh
+cmake -S tests/consumer -B build/consumer -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DLOOM_SOURCE="$PWD/../Loom" -DCMAKE_PREFIX_PATH="$PWD/out"
+cmake --build build/consumer --parallel 3
+ctest --test-dir build/consumer --output-on-failure
+```
+
+## 数据与版本
+
+[descriptor.hpp](include/loom_platform/descriptor.hpp) 可独立使用。输入和输出各限 32 个不同名称的字段，字段默认必填，可选字段允许省略。拒绝未知键、错误类型和非有限浮点数。String 使用字符串，Integer 使用有符号 64 位整数，Number 接受整数和有限双精度数，Boolean 只接受布尔值。每个对象的标量载荷最多 64 KiB，字符串按字节、布尔按 1 字节、数字按 8 字节计。审批按原值和原类型比较。
+
+能力、权限和字段标识使用 1 至 64 个 ASCII 字母、数字、点、短横线或下划线。权限为 1 至 32 个不同标识，描述最多 2,048 字节。发布方提交描述时用 valid 校验，执行方用 matches 对照已验证的声明。Direct 和 Tracked 都经审批，只有 Tracked 要求任务记录、进度与取消。
+
+[contracts.hpp](include/loom_platform/contracts.hpp) 是五个同进程服务的唯一声明。消费者通过 Core 的类型化键绑定，跨代重新获取引用。接口或数据布局发生不兼容变更时提升相关接口主版本并重编所有参与方。契约包不承诺跨工具链 ABI。
+
+| 服务 | 使用约定 |
+| --- | --- |
+| Capabilities | 先审阅后调用。调用必须通过 ServiceRef::invoke 保持租约，任务成功后才能读取回执结果。 |
+| Permission | 仅提供一次性核销。审批、撤销由可信装配方持有。 |
+| Tasks | 只查询和取消本实例本代的任务。申请取消后以真实终态为准。 |
+| Traces | 只读阶段记录。订阅者持有事件作用域，事件不含业务载荷。 |
+| Storage | 命名空间由装配方绑定。修订 0 代表新建，整批条件写入全部成功或全部回滚。 |

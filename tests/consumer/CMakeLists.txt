@@ -1,0 +1,13 @@
+# 外部消费工程。Linux 便携测试先构建公开 Core 目标，Windows 由安装包查找发行 SDK。
+cmake_minimum_required(VERSION 3.21)
+project(ContractsConsumer LANGUAGES CXX)
+if(LOOM_SOURCE)
+    set(BUILD_TESTING OFF)
+    set(PLUGIN_RUNTIME_BUILD_EXAMPLES OFF)
+    add_subdirectory("${LOOM_SOURCE}" loom EXCLUDE_FROM_ALL)
+endif()
+find_package(LoomPlatformContracts 1.0.0 EXACT CONFIG REQUIRED)
+add_executable(consumer main.cpp)
+target_link_libraries(consumer PRIVATE Loom::Contracts)
+enable_testing()
+add_test(NAME contracts.consumer COMMAND consumer)

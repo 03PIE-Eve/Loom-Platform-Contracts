@@ -1,0 +1,34 @@
+name: Verify contracts
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: 03PIE-Eve/Loom
+          ref: 8e2e420df725cbbb8ae43da6a49c668fa62fa7156bce9a2ccc21bd10711debc1
+          path: loom
+          persist-credentials: false
+      - name: Test and install the independent contracts
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+          ctest --test-dir build --no-tests=error --output-on-failure
+          cmake --install build --prefix "$RUNNER_TEMP/contracts"
+      - name: Consume the relocated package
+        run: |
+          mv "$RUNNER_TEMP/contracts" "$RUNNER_TEMP/installed contracts"
+          cmake -S tests/consumer -B demo -G Ninja -DLOOM_SOURCE="$PWD/loom" \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/installed contracts" -DCMAKE_BUILD_TYPE=Release
+          cmake --build demo --parallel 3
+          ctest --test-dir demo --no-tests=error --output-on-failure

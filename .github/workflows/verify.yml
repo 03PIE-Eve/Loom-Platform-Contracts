@@ -1,5 +1,6 @@
 name: Verify contracts
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -9,6 +10,8 @@ permissions:
 jobs:
   contracts:
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -25,10 +28,44 @@ jobs:
           cmake --build build
           ctest --test-dir build --no-tests=error --output-on-failure
           cmake --install build --prefix "$RUNNER_TEMP/contracts"
-      - name: Consume the relocated package
+      - name: Pack the installed headers and CMake files
+        id: pack
         run: |
-          mv "$RUNNER_TEMP/contracts" "$RUNNER_TEMP/installed contracts"
+          version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' build/CMakeCache.txt)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          cd "$RUNNER_TEMP/contracts"
+          zip -qr "$GITHUB_WORKSPACE/Loom-Platform-Contracts-$version.zip" include lib
+      - name: Consume the extracted release archive
+        run: |
+          mv "$RUNNER_TEMP/contracts" "$RUNNER_TEMP/original-prefix"
+          unzip -q Loom-Platform-Contracts-*.zip -d "$RUNNER_TEMP/installed contracts"
           cmake -S tests/consumer -B demo -G Ninja -DLOOM_SOURCE="$PWD/loom" \
             -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/installed contracts" -DCMAKE_BUILD_TYPE=Release
           cmake --build demo --parallel 3
           ctest --test-dir demo --no-tests=error --output-on-failure
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: contracts
+          path: Loom-Platform-Contracts-*.zip
+          if-no-files-found: error
+
+  stage:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: contracts
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Attach the tested archive to the matching draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.contracts.outputs.version }}
+        run: |
+          test "$(gh release view "v$VERSION" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')" = "$GITHUB_SHA"
+          gh run download "$GITHUB_RUN_ID" --name contracts
+          file="Loom-Platform-Contracts-$VERSION.zip"
+          sha256sum "$file" > "$file.sha256"
+          gh release upload "v$VERSION" "$file" "$file.sha256"

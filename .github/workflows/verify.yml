@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 03PIE-Eve/Loom
-          ref: 8e2e420df725cbbb8ae43da6a49c668fa62fa7156bce9a2ccc21bd10711debc1
+          ref: ca10a013a577ad2cb1b82d0fac4b98b9b32bdd1015fa8841314372b6fb543588
           path: loom
           persist-credentials: false
       - name: Test and install the independent contracts

@@ -16,5 +16,5 @@ int main()
     const auto consent = pr::ServiceRequirement::of<Consent>(consentKey);
     if (consent.type != typeid(Consent)) return 1;
     const auto request = pr::ServiceRequirement::of<Capabilities>(capabilityKey);
-    return pr::buildInfo().version == "0.5.0" && request.type == typeid(Capabilities) ? 0 : 1;
+    return pr::buildInfo().version == "1.0.0" && request.type == typeid(Capabilities) ? 0 : 1;
 }

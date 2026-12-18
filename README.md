@@ -8,7 +8,9 @@
 
 ## 消费方式
 
-从 [1.1.0 发行页](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0) 下载 ZIP 并核对 SHA-256，解压后的目录可直接作为安装前缀。也可按下面的命令从源码安装。
+1.2.0 用于 Loom 2.2.0（工作台契约 9）和 PluginRuntime 1.0.0。五项服务及 Consent 的公开声明保持不变，接口主版本仍为 1。升级时请用同一套 SDK 重新编译所有原生提供方和消费方。Loom 2.1.0（契约 8）请继续使用 [1.1.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0) 和 PluginRuntime 0.5.0。
+
+从 [1.2.0 发行页](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0) 下载 ZIP 并核对 SHA-256，解压后的目录可直接作为安装前缀。也可按下面的命令从源码安装。
 
 需要 CMake 3.21 及以上。下列命令只构建协议测试、安装头文件和 CMake 配置，无需 Qt、SQLite、AI 或宿主工程。
 
@@ -19,14 +21,14 @@ ctest --test-dir build --output-on-failure
 cmake --install build --prefix "$PWD/out"
 ```
 
-业务插件在 CMake 前缀路径中加入上述安装目录和 PluginRuntime SDK 0.5.0，直接声明依赖。
+业务插件在 CMake 前缀路径中加入上述安装目录和 PluginRuntime SDK 1.0.0，直接声明依赖。
 
 ```cmake
-find_package(LoomPlatformContracts 1.1.0 EXACT CONFIG REQUIRED)
+find_package(LoomPlatformContracts 1.2.0 EXACT CONFIG REQUIRED)
 target_link_libraries(my_plugin PRIVATE Loom::Contracts)
 ```
 
-[外部工程](tests/consumer)只链接安装包。Windows 在匹配的 MSVC x64 开发终端使用正式 SDK，运行时将 SDK 的 bin 目录加入 PATH。Linux 的便携测试可使用同一份 Loom 源码构建公开 Core。
+[外部工程](tests/consumer)只链接安装包。Windows 在匹配的 MSVC x64 开发终端使用正式 SDK，运行时将 SDK 的 bin 目录加入 PATH。Linux 的便携测试可使用Loom v2.2.0 源码构建公开 Core。
 
 ```sh
 cmake -S tests/consumer -B build/consumer -G Ninja -DCMAKE_BUILD_TYPE=Release \
